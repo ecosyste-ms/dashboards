@@ -882,4 +882,47 @@ class CollectionTest < ActiveSupport::TestCase
     assert_not collection2.valid?
     assert_includes collection2.errors[:slug], "has already been taken"
   end
+
+  test "repo import marks the collection as errored when the repository cannot be found" do
+    repo_url = "https://github.com/missing/repo"
+    collection = create(:collection,
+      github_organization_url: nil,
+      collective_url: nil,
+      github_repo_url: repo_url,
+      dependency_file: nil,
+      user: @user
+    )
+    lookup_url = "https://repos.ecosyste.ms/api/v1/repositories/lookup?url=#{CGI.escape(repo_url)}"
+    stub_request(:get, lookup_url).to_return(status: 404, body: "{}")
+
+    collection.import_projects_with_mode
+    collection.reload
+
+    assert_equal "error", collection.import_status
+    assert_equal "error", collection.sync_status
+    assert_includes collection.last_error_message, "Unable to look up GitHub repository"
+    assert_empty CheckCollectionSyncStatusWorker.jobs
+  end
+
+  test "repo import completes when the repository and SBOM are available" do
+    repo_url = "https://github.com/example/project"
+    collection = create(:collection,
+      github_organization_url: nil,
+      collective_url: nil,
+      github_repo_url: repo_url,
+      dependency_file: nil,
+      user: @user
+    )
+    lookup_url = "https://repos.ecosyste.ms/api/v1/repositories/lookup?url=#{CGI.escape(repo_url)}"
+    sbom_url = "https://repos.ecosyste.ms/api/v1/hosts/GitHub/repositories/example%2Fproject/sbom"
+    stub_request(:get, lookup_url).to_return(status: 200, body: { "sbom_url" => sbom_url }.to_json)
+    stub_request(:get, sbom_url).to_return(status: 200, body: { "bomFormat" => "CycloneDX", "components" => [] }.to_json)
+
+    collection.import_projects_with_mode
+    collection.reload
+
+    assert_equal "completed", collection.import_status
+    assert_equal "syncing", collection.sync_status
+    assert_equal 1, CheckCollectionSyncStatusWorker.jobs.length
+  end
 end
