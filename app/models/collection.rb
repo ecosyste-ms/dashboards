@@ -206,43 +206,48 @@ class Collection < ApplicationRecord
     begin
       resp = conn.get(repos_url)
     rescue Faraday::Error => e
-      Rails.logger.error "Error fetching repo lookup for #{github_repo_url}: #{e.message}"
-      update_with_broadcast(import_status: 'error', sync_status: 'error')
-      return
+      raise "Unable to look up GitHub repository #{github_repo_url}: #{e.message}"
     end
-    if resp.status == 200
-      data = JSON.parse(resp.body)
-      sbom_url = data['sbom_url']
-      if sbom_url.present?
-        sbom = conn.get(sbom_url)
-        if sbom.status == 200
-          json = JSON.parse(sbom.body)
-          purls = Sbom.extract_purls_from_json(json)
-          urls = Sbom.fetch_project_urls_from_purls(purls)
-          urls.each do |url|
-            next if url.blank?
-            
-            begin
-              project = Project.find_or_create_by(url: url)
-              next unless project&.persisted?
-              
-              CollectionProject.add_project_to_collection(self, project)
-              
-              # Queue individual sync job for each project if it needs syncing
-              if project.last_synced_at.blank?
-                job_id = SyncProjectWorker.perform_async(project.id)
-        project.update_columns(sync_job_id: job_id) if job_id
-              end
-              
-              broadcast_sync_progress
-            rescue => e
-              Rails.logger.error "Error creating project for URL #{url}: #{e.message}"
-              next
-            end
-          end
-        else
-          update_with_broadcast(import_status: 'error', sync_status: 'error')
+
+    unless resp.status == 200
+      raise "Unable to look up GitHub repository #{github_repo_url}: the repository was not found or is unavailable (HTTP #{resp.status})"
+    end
+
+    data = JSON.parse(resp.body)
+    sbom_url = data['sbom_url']
+
+    unless sbom_url.present?
+      raise "No SBOM is available for GitHub repository #{github_repo_url}"
+    end
+
+    sbom = conn.get(sbom_url)
+
+    unless sbom.status == 200
+      raise "Unable to fetch the SBOM for GitHub repository #{github_repo_url} (HTTP #{sbom.status})"
+    end
+
+    json = JSON.parse(sbom.body)
+    purls = Sbom.extract_purls_from_json(json)
+    urls = Sbom.fetch_project_urls_from_purls(purls)
+    urls.each do |url|
+      next if url.blank?
+
+      begin
+        project = Project.find_or_create_by(url: url)
+        next unless project&.persisted?
+
+        CollectionProject.add_project_to_collection(self, project)
+
+        # Queue individual sync job for each project if it needs syncing
+        if project.last_synced_at.blank?
+          job_id = SyncProjectWorker.perform_async(project.id)
+          project.update_columns(sync_job_id: job_id) if job_id
         end
+
+        broadcast_sync_progress
+      rescue => e
+        Rails.logger.error "Error creating project for URL #{url}: #{e.message}"
+        next
       end
     end
   end
