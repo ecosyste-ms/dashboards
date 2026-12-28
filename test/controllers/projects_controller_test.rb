@@ -289,6 +289,27 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "should handle out of range previous period parameters gracefully" do
+    project = create(:project, :with_repository)
+
+    get project_url(project, month: '1', year: '2019', previous_month: '879684507')
+    assert_response :success
+    assert_equal 12, assigns(:previous_month)
+    assert_equal 2018, assigns(:previous_year)
+
+    get project_url(project, month: '6', year: '2019', previous_month: '5', previous_year: '415542312')
+    assert_response :success
+    assert_equal Date.new(2019, 5, 1)..Date.new(2019, 5, 31), assigns(:last_period_range)
+  end
+
+  test "should keep a valid previous period selection" do
+    project = create(:project, :with_repository)
+
+    get project_url(project, month: '6', year: '2019', previous_month: '2', previous_year: '2017')
+    assert_response :success
+    assert_equal Date.new(2017, 2, 1)..Date.new(2017, 2, 28), assigns(:last_period_range)
+  end
+
   test "should show project security" do
     project = create(:project, :with_repository)
     get project_url(project, tab: 'security')
