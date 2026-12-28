@@ -577,6 +577,28 @@ class CollectionsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "should fall back to defaults for out of range period parameters" do
+    login_as(@user)
+
+    travel_to Time.parse('2024-02-15') do
+      get engagement_collection_url(@collection, month: '13', year: '415542312')
+      assert_response :success
+      assert_equal Date.new(2024, 1, 1)..Date.new(2024, 1, 31), assigns(:this_period_range)
+
+      get engagement_collection_url(@collection, month: '6', year: '2019', previous_month: '879684507', previous_year: '0')
+      assert_response :success
+      assert_equal Date.new(2019, 5, 1)..Date.new(2019, 5, 31), assigns(:last_period_range)
+    end
+  end
+
+  test "should keep a valid previous period selection" do
+    login_as(@user)
+
+    get engagement_collection_url(@collection, month: '6', year: '2019', previous_month: '2', previous_year: '2017')
+    assert_response :success
+    assert_equal Date.new(2017, 2, 1)..Date.new(2017, 2, 28), assigns(:last_period_range)
+  end
+
   test "should default to previous month for productivity page" do
     login_as(@user)
     

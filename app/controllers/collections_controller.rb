@@ -569,10 +569,10 @@ class CollectionsController < ApplicationController
     @year = year
     @month = month
     @period_date = period_date
-    @previous_year = @range == 'year' ? (params[:previous_year] || @year - 1).to_i : (params[:previous_year] || @year).to_i
-    
+    @previous_year = previous_year_param || (@range == 'year' ? @year - 1 : @year)
+
     if @month
-      previous_month_value = (params[:previous_month] || @month - 1).to_i
+      previous_month_value = previous_month_param || @month - 1
       if previous_month_value <= 0
         @previous_month = 12
         @previous_year = @previous_year - 1
@@ -603,11 +603,24 @@ class CollectionsController < ApplicationController
   end
 
   def year
-    (params[:year] || 1.month.ago.year).to_i
+    y = (params[:year].presence || 1.month.ago.year).to_i
+    y.between?(1970, 2100) ? y : 1.month.ago.year
   end
 
   def month
-    range == 'month' ? (params[:month] || 1.month.ago.month).to_i : nil
+    return nil unless range == 'month'
+    m = (params[:month].presence || 1.month.ago.month).to_i
+    m.between?(1, 12) ? m : 1.month.ago.month
+  end
+
+  def previous_year_param
+    y = params[:previous_year].to_i
+    y if y.between?(1970, 2100)
+  end
+
+  def previous_month_param
+    m = params[:previous_month].to_i
+    m if m.between?(1, 12)
   end
 
   def period_date
