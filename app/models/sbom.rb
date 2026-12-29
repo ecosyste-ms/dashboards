@@ -116,7 +116,7 @@ class Sbom < ApplicationRecord
           f.adapter Faraday.default_adapter
         end
         
-        resp = conn.get("https://packages.ecosyste.ms/api/v1/packages/lookup?purl=#{purl}")
+        resp = conn.get("https://packages.ecosyste.ms/api/v1/packages/lookup?compact=true&purl=#{purl}")
         if resp.status == 200
           data = JSON.parse(resp.body)
           pkg = data.first

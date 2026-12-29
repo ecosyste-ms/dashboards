@@ -1,6 +1,17 @@
 require "test_helper"
 
 class ProjectsControllerTest < ActionDispatch::IntegrationTest
+  test "lookup without a repository URL does not create a project" do
+    purl = "pkg:npm/no-repository"
+    stub_request(:get, "https://packages.ecosyste.ms/api/v1/packages/lookup")
+      .with(query: { purl: purl, compact: "true" })
+      .to_return(body: [{ repository_url: nil }].to_json)
+
+    assert_no_difference("Project.count") { post lookup_projects_url, params: { purl: purl } }
+    assert_redirected_to root_path
+    assert_match(/Package not found/, flash[:error])
+  end
+
   test "should get index when logged in" do
     user = create(:user)
     login_as user
@@ -481,7 +492,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     mock_response = mock()
     mock_response.expects(:success?).returns(true)
     mock_response.expects(:body).returns([{ 'repository_url' => repository_url }].to_json)
-    Faraday.expects(:get).with("https://packages.ecosyste.ms/api/v1/packages/lookup", { purl: 'pkg:npm/nonexistent-package' }, {'User-Agent' => 'dashboards.ecosyste.ms'}).returns(mock_response)
+    Faraday.expects(:get).with("https://packages.ecosyste.ms/api/v1/packages/lookup", { compact: true, purl: 'pkg:npm/nonexistent-package' }, {'User-Agent' => 'dashboards.ecosyste.ms'}).returns(mock_response)
     
     # Mock sync_async to avoid background job in test
     Project.any_instance.expects(:sync_async)
@@ -503,7 +514,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     # Mock API failure
     mock_response = mock()
     mock_response.expects(:success?).returns(false)
-    Faraday.expects(:get).with("https://packages.ecosyste.ms/api/v1/packages/lookup", { purl: 'pkg:npm/nonexistent-package' }, {'User-Agent' => 'dashboards.ecosyste.ms'}).returns(mock_response)
+    Faraday.expects(:get).with("https://packages.ecosyste.ms/api/v1/packages/lookup", { compact: true, purl: 'pkg:npm/nonexistent-package' }, {'User-Agent' => 'dashboards.ecosyste.ms'}).returns(mock_response)
     
     assert_no_difference('Project.count') do
       post lookup_projects_url, params: { url: registry_url }
@@ -536,7 +547,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     mock_response = mock()
     mock_response.expects(:success?).returns(true)
     mock_response.expects(:body).returns([{ 'repository_url' => repository_url_without_scheme }].to_json)
-    Faraday.expects(:get).with("https://packages.ecosyste.ms/api/v1/packages/lookup", { purl: 'pkg:npm/test-package' }, {'User-Agent' => 'dashboards.ecosyste.ms'}).returns(mock_response)
+    Faraday.expects(:get).with("https://packages.ecosyste.ms/api/v1/packages/lookup", { compact: true, purl: 'pkg:npm/test-package' }, {'User-Agent' => 'dashboards.ecosyste.ms'}).returns(mock_response)
 
     # Mock sync_async to avoid background job in test
     Project.any_instance.expects(:sync_async)
@@ -571,7 +582,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     mock_response = mock()
     mock_response.expects(:success?).returns(true)
     mock_response.expects(:body).returns([{ 'repository_url' => repository_url }].to_json)
-    Faraday.expects(:get).with("https://packages.ecosyste.ms/api/v1/packages/lookup", { purl: 'pkg:npm/nonexistent-package' }, {'User-Agent' => 'dashboards.ecosyste.ms'}).returns(mock_response)
+    Faraday.expects(:get).with("https://packages.ecosyste.ms/api/v1/packages/lookup", { compact: true, purl: 'pkg:npm/nonexistent-package' }, {'User-Agent' => 'dashboards.ecosyste.ms'}).returns(mock_response)
     
     # Mock sync_async to avoid background job in test
     Project.any_instance.expects(:sync_async)
@@ -591,7 +602,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     # Mock API failure
     mock_response = mock()
     mock_response.expects(:success?).returns(false)
-    Faraday.expects(:get).with("https://packages.ecosyste.ms/api/v1/packages/lookup", { purl: 'pkg:npm/nonexistent-package' }, {'User-Agent' => 'dashboards.ecosyste.ms'}).returns(mock_response)
+    Faraday.expects(:get).with("https://packages.ecosyste.ms/api/v1/packages/lookup", { compact: true, purl: 'pkg:npm/nonexistent-package' }, {'User-Agent' => 'dashboards.ecosyste.ms'}).returns(mock_response)
     
     assert_no_difference('Project.count') do
       post lookup_projects_url, params: { purl: purl_string }
