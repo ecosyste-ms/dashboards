@@ -82,10 +82,10 @@ class CollectionTest < ActiveSupport::TestCase
     Package.stubs(:package_url).returns(Package.none)
     
     # Stub the HTTP requests for package lookup
-    stub_request(:get, "https://packages.ecosyste.ms/api/v1/packages/lookup?purl=pkg:gem/activerecord@7.0.0")
+    stub_request(:get, "https://packages.ecosyste.ms/api/v1/packages/lookup?compact=true&purl=pkg:gem/activerecord@7.0.0")
       .to_return(status: 200, body: [{ "repository_url" => "https://github.com/rails/rails" }].to_json)
     
-    stub_request(:get, "https://packages.ecosyste.ms/api/v1/packages/lookup?purl=pkg:npm/lodash@4.17.21")
+    stub_request(:get, "https://packages.ecosyste.ms/api/v1/packages/lookup?compact=true&purl=pkg:npm/lodash@4.17.21")
       .to_return(status: 200, body: [{ "repository_url" => "https://github.com/lodash/lodash" }].to_json)
     
     
@@ -230,10 +230,10 @@ class CollectionTest < ActiveSupport::TestCase
     }.to_json
     
     # Stub the HTTP requests for GitHub Actions API lookup
-    stub_request(:get, "https://packages.ecosyste.ms/api/v1/packages/lookup?purl=pkg:githubactions/actions/checkout@v4")
+    stub_request(:get, "https://packages.ecosyste.ms/api/v1/packages/lookup?compact=true&purl=pkg:githubactions/actions/checkout@v4")
       .to_return(status: 200, body: [{ "repository_url" => "https://github.com/actions/checkout" }].to_json)
     
-    stub_request(:get, "https://packages.ecosyste.ms/api/v1/packages/lookup?purl=pkg:githubactions/actions/setup-node@v4.4.0")
+    stub_request(:get, "https://packages.ecosyste.ms/api/v1/packages/lookup?compact=true&purl=pkg:githubactions/actions/setup-node@v4.4.0")
       .to_return(status: 200, body: [{ "repository_url" => "https://github.com/actions/setup-node" }].to_json)
     
     json = JSON.parse(githubactions_sbom)
